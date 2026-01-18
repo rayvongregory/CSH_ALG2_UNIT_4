@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polynomial Dark Mode Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #1a1a1a; /* Darker page background to make widget pop */
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #303030; }
+        ::-webkit-scrollbar-thumb { background: #007BBF; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #005a8c; }
+
+        /* Drag and Drop Styles */
+        .draggable-item {
+            cursor: move;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .draggable-item.dragging {
+            opacity: 0.5;
+            border: 2px dashed #E06000;
+            transform: scale(0.95);
+        }
+        
+        /* Bubble Animation */
+        .bubble {
+            transition: transform 0.2s ease-in-out;
+        }
+        .bubble:hover {
+            transform: scale(1.1);
+        }
+
+        /* Fade Transition */
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="font-sans text-[#f1f1f1] p-4 flex justify-center items-start">
+
+    <!-- Main Widget Card -->
+    <!-- Removed min-h-[600px] to prevent forced height -->
+    <div class="w-full max-w-2xl bg-[#303030] border-2 border-[#007BBF] rounded-lg shadow-2xl overflow-hidden relative flex flex-col">
+        
+        <!-- Header -->
+        <div class="bg-[#252525] px-6 py-4 border-b border-[#007BBF] flex justify-between items-center">
+            <h1 class="text-xl font-bold text-[#007BBF]">Polynomial Characteristics Quiz</h1>
+            <div id="progress-indicator" class="text-sm font-mono text-gray-400">Question 1/20</div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div id="quiz-content" class="flex-grow p-6 flex flex-col items-center justify-center relative">
+            <!-- Dynamic Content Injected Here -->
+        </div>
+
+        <!-- Footer / Controls -->
+        <div id="quiz-footer" class="bg-[#252525] px-6 py-4 border-t border-[#007BBF] flex justify-between items-center">
+            <button id="btn-secondary" class="text-sm text-gray-400 hover:text-white transition underline" onclick="app.handleSecondary()">Pass Question</button>
+            <button id="btn-primary" class="bg-[#007BBF] text-white px-6 py-2 rounded font-bold hover:bg-[#005a8c] transition shadow-lg hover:shadow-[#007BBF]/30" onclick="app.handlePrimary()">Next Question</button>
+        </div>
+    </div>
+
+    <!-- Logic -->
+    <script>
+        // --- DATA & GENERATORS ---
+
+        // 1. Definition Questions (Type 2)
+        const defQuestions = [
+            { q: "The place where a graph crosses the x-axis is called the _____", opts: ["y-intercept", "x-intercept", "vertex", "coefficient"], a: "x-intercept" },
+            { q: "The coefficient of a term that is missing is always _____", opts: ["1", "0", "undefined", "x"], a: "0" },
+            { q: "If a variable does not have a visible coefficient, the coefficient is _____", opts: ["0", "1", "1 or -1; it depends on the sign in front of the term", "-1"], a: "1 or -1; it depends on the sign in front of the term" },
+            { q: "The exponent of the leading term indicates the _______ of the polynomial.", opts: ["degree", "constant", "y-intercept", "standard form"], a: "degree" },
+            { q: "Which of the following is NOT another name for x-intercept?", opts: ["Root", "Zero", "Solution", "Factor"], a: "Factor" }, // Distractor logic
+            { q: "A polynomial written with exponents in descending order is in _____", opts: ["Standard Form", "Factored Form", "Vertex Form", "Linear Form"], a: "Standard Form" }
+        ];
+
+        // 2. Graph Bank (Type 3) - Functions to generate data on fly
+        const graphBank = [
+            { eqn: "y = (x+2)(x-1)(x-3)", f: x => (x+2)*(x-1)*(x-3), roots: [-2, 1, 3], yint: 6, label: "x^3 - 2x^2 - 5x + 6" },
+            { eqn: "y = x(x-2)(x+2)", f: x => x*(x-2)*(x+2), roots: [-2, 0, 2], yint: 0, label: "x^3 - 4x" },
+            { eqn: "y = -(x-1)^2(x+2)", f: x => -1*Math.pow(x-1, 2)*(x+2), roots: [-2, 1], yint: -2, label: "-(x^3 ...)" },
+            { eqn: "y = (x+1)(x-3)", f: x => (x+1)*(x-3), roots: [-1, 3], yint: -3, label: "x^2 - 2x - 3" },
+            { eqn: "y = -x^2 + 4", f: x => -x*x + 4, roots: [-2, 2], yint: 4, label: "-x^2 + 4" },
+            { eqn: "y = x(x-4)", f: x => x*(x-4), roots: [0, 4], yint: 0, label: "x^2 - 4x" }
+        ];
+
+        // --- APP CONTROLLER ---
+        const app = {
+            state: 'start', // start, quiz, results, review
+            questions: [],
+            currIndex: 0,
+            answers: [], // Stores user answers: { qIndex, value, isCorrect }
+            score: 0,
+
+            init() {
+                this.generateQuiz();
+                this.renderStart();
+            },
+
+            generateQuiz() {
+                this.questions = [];
+                // Generate 20 questions mixed
+                
+                // 5 Definition Questions
+                const shuffledDefs = [...defQuestions].sort(() => 0.5 - Math.random()).slice(0, 5);
+                shuffledDefs.forEach(d => this.questions.push({ type: 'mc', text: d.q, options: this.shuffle(d.opts), correct: d.a }));
+
+                // 5 Identification Questions (Generated)
+                for(let i=0; i<5; i++) {
+                    const q = this.genIdentQuestion();
+                    this.questions.push(q);
+                }
+
+                // 5 Graph Questions
+                const shuffledGraphs = [...graphBank].sort(() => 0.5 - Math.random()).slice(0, 5);
+                shuffledGraphs.forEach(g => {
+                    // Randomly ask for x or y intercept
+                    const askX = Math.random() > 0.5;
+                    let qText, correct, opts;
+                    
+                    if (askX) {
+                        qText = "Identify the x-intercepts (roots) of the graphed polynomial.";
+                        // Roots in bank are sorted.
+                        correct = g.roots.join(", ");
+                        
+                        // Helper to format sorted string for comparison
+                        const fmt = (arr) => arr.sort((a, b) => a - b).join(", ");
+
+                        // Potential Distractors
+                        const d1 = fmt(g.roots.map(r => r * -1)); // Opposite signs
+                        const d2 = fmt(g.roots.map(r => r + 1));  // Shifted right
+                        const d3 = [g.yint].join(", ");           // Confusion with Y-int
+                        const d4 = fmt(g.roots.map(r => r * 2));  // Dilated (Backup)
+                        const d5 = fmt(g.roots.map(r => r - 1));  // Shifted left (Backup)
+
+                        // Build unique set
+                        const optSet = new Set([correct]);
+                        
+                        // Add distractors only if they are not the correct answer (handling symmetric cases like -2, 2)
+                        [d1, d2, d3, d4, d5].forEach(d => {
+                            if (d !== correct) optSet.add(d);
+                        });
+
+                        // Convert to array and ensure max 4 options
+                        opts = Array.from(optSet).slice(0, 4);
+                        
+                        // Fallback safety
+                        while(opts.length < 4) opts.push((Math.floor(Math.random() * 10) - 5).toString());
+
+                    } else {
+                        qText = "Identify the y-intercept of the graphed polynomial.";
+                        correct = g.yint.toString();
+                        
+                        // Robust Y-int distractors
+                        const d1 = (g.yint * -1).toString();
+                        const d2 = (g.yint + 2).toString();
+                        const d3 = "0";
+                        const d4 = (g.yint - 2).toString();
+                        const d5 = "1";
+
+                        const optSet = new Set([correct]);
+                        [d1, d2, d3, d4, d5].forEach(d => {
+                            if (d !== correct) optSet.add(d);
+                        });
+                        
+                        opts = Array.from(optSet).slice(0, 4);
+                        while(opts.length < 4) opts.push((Math.floor(Math.random() * 10)).toString());
+                    }
+                    
+                    this.questions.push({
+                        type: 'graph',
+                        text: qText,
+                        graphData: g,
+                        options: this.shuffle(opts), // Shuffle final options list
+                        correct: correct
+                    });
+                });
+
+                // 5 Standard Form Sort Questions
+                for(let i=0; i<5; i++) {
+                    this.questions.push(this.genSortQuestion());
+                }
+
+                // Final Shuffle of all 20
+                this.questions = this.shuffle(this.questions);
+            },
+
+            // Generator Helpers
+            genIdentQuestion() {
+                // Generates poly like 3x^4 - 2x^2 + 5
+                const terms = [];
+                const degree = Math.floor(Math.random() * 3) + 3; // 3 to 5
+                for(let p=degree; p>=0; p--) {
+                    if (Math.random() > 0.3) { // 70% chance term exists
+                        let coef = Math.floor(Math.random() * 10) - 5;
+                        if (coef === 0) coef = 1;
+                        terms.push({ coef, exp: p });
+                    }
+                }
+                if (terms.length === 0) terms.push({ coef: 1, exp: 1 }); // Safety
+
+                // Build string
+                const polyStr = terms.map((t, i) => {
+                    const sign = (t.coef >= 0 && i > 0) ? "+" : "";
+                    const c = t.coef === 1 && t.exp > 0 ? "" : (t.coef === -1 && t.exp > 0 ? "-" : t.coef);
+                    const x = t.exp === 0 ? "" : (t.exp === 1 ? "x" : `x<sup>${t.exp}</sup>`);
+                    return `${sign}${c}${x}`;
+                }).join(" ");
+
+                const target = terms[Math.floor(Math.random() * terms.length)];
+                // Types: Coef of term, Leading Coef, Constant
+                const type = Math.random();
+                let qText, ans;
+
+                if (type < 0.33) {
+                    qText = `What is the coefficient of the x<sup>${target.exp}</sup> term in: <br><span class="text-[#E06000] font-mono text-lg">${polyStr}</span>?`;
+                    ans = target.coef.toString();
+                } else if (type < 0.66) {
+                    qText = `What is the <b>Leading Coefficient</b> of: <br><span class="text-[#E06000] font-mono text-lg">${polyStr}</span>?`;
+                    ans = terms[0].coef.toString();
+                } else {
+                    // Check if constant exists
+                    const constTerm = terms.find(t => t.exp === 0);
+                    qText = `What is the <b>Constant</b> term in: <br><span class="text-[#E06000] font-mono text-lg">${polyStr}</span>?`;
+                    ans = constTerm ? constTerm.coef.toString() : "0";
+                }
+
+                // Distractors
+                const opts = new Set([ans]);
+                while(opts.size < 4) {
+                    opts.add((Math.floor(Math.random() * 20) - 10).toString());
+                }
+
+                return { type: 'mc', text: qText, options: this.shuffle([...opts]), correct: ans };
+            },
+
+            genSortQuestion() {
+                // Generate 3 to 5 unique exponents to form the polynomial structure
+                const numTerms = Math.floor(Math.random() * 3) + 3; // 3, 4, or 5 terms
+                const exponents = [];
+                // Pick unique exponents between 0 and 6
+                while(exponents.length < numTerms) {
+                    const e = Math.floor(Math.random() * 7); 
+                    if(!exponents.includes(e)) exponents.push(e);
+                }
+                
+                // Generate the actual term objects
+                const items = exponents.map((exp, i) => {
+                    let coef = Math.floor(Math.random() * 19) - 9; // Random coef between -9 and 9
+                    if (coef === 0) coef = 1; // Ensure no zero coefficients
+                    
+                    const absCoef = Math.abs(coef);
+                    const sign = coef > 0 ? "+" : "-";
+                    
+                    // Formatting the display HTML
+                    let display = "";
+                    if (exp === 0) {
+                        // Constant term: just the signed number (e.g., "+5" or "-3")
+                        display = `${sign}${absCoef}`;
+                    } else {
+                        // Variable term: handle "1x" vs "x" logic
+                        const c = absCoef === 1 ? "" : absCoef;
+                        const xPart = exp === 1 ? "x" : `x<sup>${exp}</sup>`;
+                        display = `${sign}${c}${xPart}`;
+                    }
+
+                    return {
+                        t: display,
+                        val: exp, // Sort by exponent
+                        id: `sort_${Date.now()}_${Math.random().toString(36).substr(2, 5)}` // Unique ID
+                    };
+                });
+                
+                // Correct order is descending 'val' (exponent)
+                const correctOrder = [...items].sort((a,b) => b.val - a.val).map(x => x.id).join(",");
+                
+                return { 
+                    type: 'sort', 
+                    text: "Drag and drop the terms to arrange them in <b>Standard Form</b>.", 
+                    items: this.shuffle(items), // Shuffle visual order
+                    correct: correctOrder 
+                };
+            },
+
+            shuffle(array) {
+                return array.sort(() => Math.random() - 0.5);
+            },
+
+            // --- RENDERERS ---
+
+            renderStart() {
+                this.state = 'start';
+                document.getElementById('progress-indicator').innerText = "";
+                document.getElementById('quiz-footer').classList.add('hidden'); // Hide controls
+                
+                const content = document.getElementById('quiz-content');
+                content.innerHTML = `
+                    <div class="text-center space-y-6 fade-in">
+                        <div class="w-20 h-20 bg-[#007BBF] rounded-full flex items-center justify-center mx-auto shadow-lg shadow-[#007BBF]/50">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
+                        </div>
+                        <h2 class="text-2xl font-bold text-white">Ready to test your knowledge?</h2>
+                        <p class="text-gray-400 max-w-sm mx-auto">20 Questions. 5 Points each. No going back. <br>Prove your mastery of Polynomial characteristics.</p>
+                        <button onclick="app.startQuiz()" class="bg-[#E06000] text-white text-lg px-8 py-3 rounded-full font-bold hover:bg-[#c25300] transition transform hover:scale-105 shadow-xl">Start Quiz</button>
+                    </div>
+                `;
+            },
+
+            startQuiz() {
+                this.state = 'quiz';
+                this.currIndex = 0;
+                this.answers = new Array(20).fill(null);
+                this.score = 0;
+                const footer = document.getElementById('quiz-footer');
+                
+                // RESET FOOTER HTML to Quiz State
+                // This ensures IDs exist when a new quiz starts after a review
+                footer.innerHTML = `
+                    <button id="btn-secondary" class="text-sm text-gray-400 hover:text-white transition underline" onclick="app.handleSecondary()">Pass Question</button>
+                    <button id="btn-primary" class="bg-[#007BBF] text-white px-6 py-2 rounded font-bold hover:bg-[#005a8c] transition shadow-lg hover:shadow-[#007BBF]/30" onclick="app.handlePrimary()">Next Question</button>
+                `;
+                footer.classList.remove('hidden');
+                
+                this.renderQuestion();
+            },
+
+            renderQuestion() {
+                const q = this.questions[this.currIndex];
+                const content = document.getElementById('quiz-content');
+                const progress = document.getElementById('progress-indicator');
+                
+                progress.innerText = `Question ${this.currIndex + 1}/20`;
+                
+                // Update buttons
+                const btnPrimary = document.getElementById('btn-primary');
+                const btnSecondary = document.getElementById('btn-secondary');
+                
+                if (btnPrimary) btnPrimary.innerText = this.currIndex === 19 ? "See Results" : "Next Question";
+                if (btnSecondary) {
+                    btnSecondary.innerText = "Pass Question";
+                    btnSecondary.style.visibility = 'visible';
+                }
+
+                // Content Wrapper
+                let html = `<div class="w-full max-w-lg fade-in space-y-6">`;
+                
+                // Question Text
+                html += `<h3 class="text-xl font-medium text-white leading-relaxed">${q.text}</h3>`;
+
+                // Render based on type
+                if (q.type === 'graph') {
+                    html += `
+                        <div class="bg-white rounded p-1 w-full flex justify-center border-4 border-[#303030]">
+                            <canvas id="qCanvas" width="400" height="250" class="w-full h-auto"></canvas>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 mt-4">
+                            ${q.options.map((opt, i) => `<button onclick="app.selectOptionIndex(this, ${i})" class="option-btn w-full p-4 bg-[#404040] hover:bg-[#505050] border-2 border-transparent rounded text-left transition text-sm font-mono">${opt}</button>`).join('')}
+                        </div>
+                    `;
+                } else if (q.type === 'mc') {
+                    html += `
+                        <div class="space-y-3 mt-4">
+                            ${q.options.map((opt, i) => `<button onclick="app.selectOptionIndex(this, ${i})" class="option-btn w-full p-4 bg-[#404040] hover:bg-[#505050] border-2 border-transparent rounded text-left transition font-mono">${opt}</button>`).join('')}
+                        </div>
+                    `;
+                } else if (q.type === 'sort') {
+                    // HORIZONTAL LAYOUT CHANGE: Flex row with wrap and centered content
+                    html += `<div id="sort-list" class="flex flex-wrap gap-3 justify-center mt-6 select-none w-full">
+                        ${q.items.map(item => `
+                            <div draggable="true" data-id="${item.id}" class="draggable-item bg-[#404040] px-6 py-4 rounded-lg border-2 border-[#505050] text-[#E06000] font-bold font-mono text-xl shadow-md hover:border-[#E06000] transition-colors flex items-center justify-center">
+                                <span>${item.t}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <p class="text-xs text-gray-500 text-center mt-4">Drag and drop tiles left/right to reorder</p>`;
+                }
+
+                html += `</div>`;
+                content.innerHTML = html;
+
+                // Post-render initialization
+                if (q.type === 'graph') this.drawGraph(q.graphData);
+                if (q.type === 'sort') this.initDragDrop();
+            },
+
+            drawGraph(data, id='qCanvas') {
+                const cvs = document.getElementById(id);
+                if(!cvs) return;
+                const ctx = cvs.getContext('2d');
+                const w = cvs.width;
+                const h = cvs.height;
+                const cx = w / 2;
+                const cy = h / 2;
+                const scaleX = 40; // 40px = 1 unit
+                const scaleY = 10; // 10px = 1 unit
+
+                // Bg
+                ctx.fillStyle = "white";
+                ctx.fillRect(0,0,w,h);
+
+                // Grid Configuration
+                ctx.strokeStyle = "#e5e7eb"; 
+                ctx.lineWidth = 1;
+                ctx.fillStyle = "#666"; // Text Color
+                ctx.font = "10px sans-serif";
+                
+                // --- X-AXIS GRID & LABELS ---
+                ctx.textAlign = "center";
+                ctx.textBaseline = "top";
+                
+                // Draw outwards from center
+                for(let i = 0; i <= w/2; i += scaleX) {
+                    // Positive X (Right)
+                    let x = cx + i;
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+                    if(i !== 0) ctx.fillText((i/scaleX).toString(), x, cy + 6);
+
+                    // Negative X (Left)
+                    x = cx - i;
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+                    if(i !== 0) ctx.fillText("-" + (i/scaleX).toString(), x, cy + 6);
+                }
+
+                // --- Y-AXIS GRID & LABELS ---
+                // Grid lines every 40px (which equals 4 units given scaleY is 10)
+                const gridStepY = 40; 
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+
+                for(let i = 0; i <= h/2; i += gridStepY) {
+                    // Positive Y (Up visual, negative pixel direction)
+                    let y = cy - i;
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                    if(i !== 0) ctx.fillText((i/scaleY).toString(), cx - 6, y);
+
+                    // Negative Y (Down visual, positive pixel direction)
+                    y = cy + i;
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                    if(i !== 0) ctx.fillText("-" + (i/scaleY).toString(), cx - 6, y);
+                }
+
+                // Axes (Stronger lines)
+                ctx.strokeStyle = "black"; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.stroke();
+
+                // Plot Curve
+                ctx.beginPath(); ctx.strokeStyle = "#007BBF"; ctx.lineWidth = 3;
+                
+                let start = true;
+                for(let px=0; px<=w; px++) {
+                    const x = (px - cx) / scaleX;
+                    const val = data.f(x);
+                    const py = cy - (val * scaleY);
+                    
+                    // Optimization: Skip drawing if way off screen to prevent artifacts
+                    if (py < -100 || py > h + 100) {
+                        start = true;
+                        continue;
+                    }
+
+                    if (start) {
+                        ctx.moveTo(px, py);
+                        start = false;
+                    } else {
+                        ctx.lineTo(px, py);
+                    }
+                }
+                ctx.stroke();
+            },
+
+            initDragDrop() {
+                const container = document.getElementById('sort-list');
+                let draggedItem = null;
+
+                container.addEventListener('dragstart', e => {
+                    draggedItem = e.target.closest('.draggable-item');
+                    setTimeout(() => draggedItem.classList.add('dragging'), 0);
+                });
+
+                container.addEventListener('dragend', () => {
+                    draggedItem.classList.remove('dragging');
+                    draggedItem = null;
+                });
+
+                container.addEventListener('dragover', e => {
+                    e.preventDefault();
+                    // HORIZONTAL LOGIC: Pass e.clientX
+                    const afterElement = getDragAfterElement(container, e.clientX);
+                    const dragging = document.querySelector('.dragging');
+                    if (afterElement == null) {
+                        container.appendChild(dragging);
+                    } else {
+                        container.insertBefore(dragging, afterElement);
+                    }
+                });
+
+                function getDragAfterElement(container, x) {
+                    const draggableElements = [...container.querySelectorAll('.draggable-item:not(.dragging)')];
+                    
+                    return draggableElements.reduce((closest, child) => {
+                        const box = child.getBoundingClientRect();
+                        // HORIZONTAL LOGIC: Check distance to center X
+                        const offset = x - box.left - box.width / 2;
+                        
+                        // We want the element where the mouse is to the LEFT of the center (offset < 0)
+                        // and closest to 0 (largest negative number)
+                        if (offset < 0 && offset > closest.offset) {
+                            return { offset: offset, element: child };
+                        } else {
+                            return closest;
+                        }
+                    }, { offset: Number.NEGATIVE_INFINITY }).element;
+                }
+            },
+
+            selectOptionIndex(btn, idx) {
+                // Clear prev selection visual
+                document.querySelectorAll('.option-btn').forEach(b => {
+                    b.classList.remove('border-[#007BBF]', 'bg-[#505050]');
+                    b.classList.add('border-transparent');
+                });
+                // Set new
+                btn.classList.remove('border-transparent');
+                btn.classList.add('border-[#007BBF]', 'bg-[#505050]');
+                
+                // Store answer safely using index lookup
+                const q = this.questions[this.currIndex];
+                if (q && q.options && q.options[idx]) {
+                    this.answers[this.currIndex] = q.options[idx];
+                }
+            },
+
+            handlePrimary() {
+                const q = this.questions[this.currIndex];
+                let userAns = this.answers[this.currIndex];
+
+                // For sort type, capture order now
+                if (q.type === 'sort') {
+                    const ids = [...document.querySelectorAll('#sort-list .draggable-item')].map(el => el.getAttribute('data-id'));
+                    userAns = ids.join(",");
+                    this.answers[this.currIndex] = userAns;
+                }
+
+                // Validation: if no answer for MC/Graph, treat as null (will be wrong)
+                
+                if (this.currIndex < 19) {
+                    this.currIndex++;
+                    this.renderQuestion();
+                } else {
+                    this.finishQuiz();
+                }
+            },
+
+            handleSecondary() {
+                // Pass
+                this.answers[this.currIndex] = null; // Explicit pass
+                if (this.currIndex < 19) {
+                    this.currIndex++;
+                    this.renderQuestion();
+                } else {
+                    this.finishQuiz();
+                }
+            },
+
+            finishQuiz() {
+                this.state = 'results';
+                // Calculate Score
+                this.score = 0;
+                this.questions.forEach((q, i) => {
+                    if (this.answers[i] === q.correct) {
+                        this.score += 5;
+                    }
+                });
+
+                this.renderResults();
+            },
+
+            renderResults() {
+                document.getElementById('quiz-footer').classList.add('hidden');
+                document.getElementById('progress-indicator').innerText = "";
+                const content = document.getElementById('quiz-content');
+
+                let msg = "";
+                let subMsg = "";
+                let colorClass = "";
+                
+                if (this.score >= 90) {
+                    msg = "Outstanding!";
+                    subMsg = "You've mastered these concepts. Feel free to move on!";
+                    colorClass = "text-green-500";
+                } else {
+                    msg = "Keep Practicing";
+                    subMsg = "Review your incorrect answers and try again for a higher score.";
+                    colorClass = "text-[#E06000]";
+                }
+
+                let gridHtml = `<div class="grid grid-cols-5 gap-3 mb-6">`;
+                this.questions.forEach((q, i) => {
+                    const isCorrect = this.answers[i] === q.correct;
+                    const bg = isCorrect ? 'bg-green-500' : 'bg-[#c1c1c1]';
+                    const txt = isCorrect ? 'text-white' : 'text-gray-800'; // Dark text on light gray
+                    gridHtml += `
+                        <button onclick="app.reviewQuestion(${i})" class="${bg} ${txt} bubble w-10 h-10 rounded-full font-bold flex items-center justify-center shadow-md">
+                            ${i+1}
+                        </button>
+                    `;
+                });
+                gridHtml += `</div>`;
+
+                content.innerHTML = `
+                    <div class="text-center fade-in w-full max-w-lg">
+                        <div class="text-6xl font-bold ${colorClass} mb-2">${this.score}%</div>
+                        <h2 class="text-2xl font-bold text-white mb-2">${msg}</h2>
+                        <p class="text-gray-400 mb-8">${subMsg}</p>
+                        
+                        ${gridHtml}
+
+                        <button onclick="app.init()" class="mt-4 bg-[#303030] border-2 border-[#E06000] text-[#E06000] px-8 py-2 rounded-full hover:bg-[#E06000] hover:text-white transition font-bold">Try Again</button>
+                    </div>
+                `;
+            },
+
+            reviewQuestion(index) {
+                // REVIEW MODE
+                this.state = 'review';
+                this.currIndex = index;
+                const q = this.questions[index];
+                const userAns = this.answers[index];
+                const isCorrect = userAns === q.correct;
+
+                const content = document.getElementById('quiz-content');
+                const footer = document.getElementById('quiz-footer');
+                
+                footer.classList.remove('hidden'); // Show nav
+                
+                // Custom nav for review
+                footer.innerHTML = `
+                    <button onclick="app.renderResults()" class="text-gray-400 hover:text-white text-sm">Close</button>
+                    <div class="flex gap-2">
+                        <button onclick="app.reviewNav(-1)" class="bg-[#404040] text-white px-4 py-2 rounded hover:bg-[#505050] ${index===0?'opacity-50 cursor-not-allowed':''}">Prev</button>
+                        <button onclick="app.reviewNav(1)" class="bg-[#404040] text-white px-4 py-2 rounded hover:bg-[#505050] ${index===19?'opacity-50 cursor-not-allowed':''}">Next</button>
+                    </div>
+                `;
+
+                // Render content similar to Question but with feedback
+                let feedbackHtml = "";
+                if (isCorrect) {
+                    feedbackHtml = `<div class="bg-green-500/20 border border-green-500 text-green-400 p-3 rounded mb-4 text-center font-bold">Correct!</div>`;
+                } else {
+                    const val = userAns ? userAns : "Skipped";
+                    feedbackHtml = `<div class="bg-[#c1c1c1] text-gray-800 p-3 rounded mb-4 text-center font-bold">
+                        You answered: <span class="font-mono">${val.length > 20 ? 'Incorrect Order' : val}</span><br>
+                        Correct Answer: <span class="font-mono">${q.type === 'sort' ? 'See below' : q.correct}</span>
+                    </div>`;
+                }
+
+                // Render Question Read-only
+                let inner = "";
+                if (q.type === 'mc' || q.type === 'graph') {
+                    // Visual
+                    if (q.type === 'graph') inner += `<div class="bg-white rounded p-1 w-full flex justify-center border-4 border-[#303030] mb-4"><canvas id="revCanvas" width="400" height="250" class="w-full h-auto"></canvas></div>`;
+                    
+                    // Options
+                    inner += `<div class="grid ${q.type==='graph'?'grid-cols-2':''} gap-3">`;
+                    q.options.forEach(opt => {
+                        let style = "bg-[#404040] opacity-50"; // default dimmed
+                        if (opt === q.correct) style = "bg-green-600 border-2 border-green-400 text-white font-bold opacity-100 shadow-[0_0_10px_rgba(74,222,128,0.5)]";
+                        else if (opt === userAns) style = "bg-[#c1c1c1] text-gray-800 border-2 border-red-500 font-bold opacity-100";
+                        
+                        inner += `<div class="p-3 rounded ${style} text-sm font-mono">${opt}</div>`;
+                    });
+                    inner += `</div>`;
+                } else if (q.type === 'sort') {
+                    // Show correct order - HORIZONTAL
+                    const sortedItems = [...q.items].sort((a,b) => {
+                        const correctIds = q.correct.split(",");
+                        return correctIds.indexOf(a.id) - correctIds.indexOf(b.id);
+                    });
+                    inner += `<div class="space-y-2 select-none">
+                        <div class="text-xs text-green-400 font-bold mb-2">Correct Order:</div>
+                        <div class="flex flex-wrap gap-2 justify-center">
+                            ${sortedItems.map(item => `
+                                <div class="bg-[#404040] px-4 py-3 rounded border border-green-500 flex items-center justify-center text-[#E06000] font-bold font-mono">
+                                    <span>${item.t}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>`;
+                }
+
+                content.innerHTML = `
+                    <div class="w-full max-w-lg fade-in">
+                        <div class="text-sm text-[#007BBF] font-bold mb-2">Question ${index+1} Review</div>
+                        ${feedbackHtml}
+                        <h3 class="text-lg font-medium text-white mb-4">${q.text}</h3>
+                        ${inner}
+                    </div>
+                `;
+
+                if (q.type === 'graph') this.drawGraph(q.graphData, 'revCanvas');
+            },
+
+            drawGraph(data, id='qCanvas') {
+                const cvs = document.getElementById(id);
+                if(!cvs) return;
+                const ctx = cvs.getContext('2d');
+                const w = cvs.width;
+                const h = cvs.height;
+                const cx = w / 2;
+                const cy = h / 2;
+                const scaleX = 40; // 40px = 1 unit
+                const scaleY = 10; // 10px = 1 unit
+
+                // Bg
+                ctx.fillStyle = "white";
+                ctx.fillRect(0,0,w,h);
+
+                // Grid Configuration
+                ctx.strokeStyle = "#e5e7eb"; 
+                ctx.lineWidth = 1;
+                ctx.fillStyle = "#666"; // Text Color
+                ctx.font = "10px sans-serif";
+                
+                // --- X-AXIS GRID & LABELS ---
+                ctx.textAlign = "center";
+                ctx.textBaseline = "top";
+                
+                // Draw outwards from center
+                for(let i = 0; i <= w/2; i += scaleX) {
+                    // Positive X (Right)
+                    let x = cx + i;
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+                    if(i !== 0) ctx.fillText((i/scaleX).toString(), x, cy + 6);
+
+                    // Negative X (Left)
+                    x = cx - i;
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+                    if(i !== 0) ctx.fillText("-" + (i/scaleX).toString(), x, cy + 6);
+                }
+
+                // --- Y-AXIS GRID & LABELS ---
+                // Grid lines every 40px (which equals 4 units given scaleY is 10)
+                const gridStepY = 40; 
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+
+                for(let i = 0; i <= h/2; i += gridStepY) {
+                    // Positive Y (Up visual, negative pixel direction)
+                    let y = cy - i;
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                    if(i !== 0) ctx.fillText((i/scaleY).toString(), cx - 6, y);
+
+                    // Negative Y (Down visual, positive pixel direction)
+                    y = cy + i;
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                    if(i !== 0) ctx.fillText("-" + (i/scaleY).toString(), cx - 6, y);
+                }
+
+                // Axes (Stronger lines)
+                ctx.strokeStyle = "black"; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.stroke();
+
+                // Plot Curve
+                ctx.beginPath(); ctx.strokeStyle = "#007BBF"; ctx.lineWidth = 3;
+                
+                let start = true;
+                for(let px=0; px<=w; px++) {
+                    const x = (px - cx) / scaleX;
+                    const val = data.f(x);
+                    const py = cy - (val * scaleY);
+                    
+                    // Optimization: Skip drawing if way off screen to prevent artifacts
+                    if (py < -100 || py > h + 100) {
+                        start = true;
+                        continue;
+                    }
+
+                    if (start) {
+                        ctx.moveTo(px, py);
+                        start = false;
+                    } else {
+                        ctx.lineTo(px, py);
+                    }
+                }
+                ctx.stroke();
+            },
+
+            reviewNav(dir) {
+                const newIndex = this.currIndex + dir;
+                if (newIndex >= 0 && newIndex < 20) {
+                    this.reviewQuestion(newIndex);
+                }
+            }
+        };
+
+        // Initialize
+        app.init();
+
+    </script>
+</body>
+</html>

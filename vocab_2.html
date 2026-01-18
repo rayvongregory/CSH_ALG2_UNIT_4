@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polynomial Graphing Vocabulary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* STRICT RESET */
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: auto;
+            width: 100%;
+            background-color: white;
+            overflow-x: hidden;
+        }
+    </style>
+</head>
+<body class="font-sans text-[#303030]">
+
+    <div class="w-full max-w-4xl mx-auto p-4">
+        <!-- WIDGET CARD -->
+        <section class="bg-white border-2 border-[#007BBF] rounded-lg shadow-lg overflow-hidden w-full">
+            <div class="bg-[#f1f1f1] px-4 py-3 border-b border-[#007BBF] flex justify-between items-center">
+                <h2 class="text-xl font-bold text-[#005a8c]">Graphing Terms</h2>
+            </div>
+
+            <div class="p-6 bg-white flex flex-col items-center">
+                
+                <!-- VISUAL AREA -->
+                <div class="w-full mb-6 relative">
+                     <div class="flex justify-between items-end mb-2">
+                        <div class="text-sm font-mono text-[#005a8c]">y = x³ + 4x² + x - 6</div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-gray-500 uppercase">Detailed View</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="graph-toggle" class="sr-only peer" onchange="graphApp.toggleDetail()">
+                                <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#007BBF]"></div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Canvas: Fixed Height to prevent jumping -->
+                    <div class="relative w-full border border-gray-300 rounded bg-white cursor-crosshair overflow-hidden" style="height: 300px;" id="graph-container">
+                        <canvas id="graphCanvas" class="w-full h-full block"></canvas>
+                        <!-- Graph Tooltip -->
+                        <div id="graph-tooltip" class="absolute hidden bg-[#303030] text-white text-xs p-2 rounded pointer-events-none z-20 shadow-lg border border-[#007BBF] whitespace-nowrap opacity-90" style="top:0; left:0;"></div>
+                    </div>
+                </div>
+
+                <!-- DEFINITIONS -->
+                <div class="w-full space-y-3 text-sm">
+                    <div>
+                        <span class="font-bold text-[#303030]">x-axis:</span> 
+                        <span class="text-[#3a3a3a]">The horizontal number line in a coordinate plane (y = 0).</span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-[#303030]">y-axis:</span> 
+                        <span class="text-[#3a3a3a]">The vertical number line in a coordinate plane (x = 0).</span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-[#303030]">y-intercept:</span> 
+                        <span class="text-[#3a3a3a]">The point where the graph crosses the y-axis.</span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-[#303030]">x-intercept / Zero / Root:</span> 
+                        <span class="text-[#3a3a3a]">The point(s) where the graph crosses the x-axis. Also the solution(s) when f(x) = 0.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const graphApp = {
+            canvas: document.getElementById('graphCanvas'),
+            ctx: document.getElementById('graphCanvas').getContext('2d'),
+            container: document.getElementById('graph-container'),
+            tooltip: document.getElementById('graph-tooltip'),
+            isDetailed: false,
+            
+            f(x) { return Math.pow(x, 3) + 4 * Math.pow(x, 2) + x - 6; },
+            
+            points: [
+                { x: -3, y: 0, label: "x-intercept / Root", type: "zero" },
+                { x: -2, y: 0, label: "x-intercept / Root", type: "zero" },
+                { x: 1, y: 0, label: "x-intercept / Root", type: "zero" },
+                { x: 0, y: -6, label: "y-intercept", type: "yint" }
+            ],
+
+            init() {
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+                
+                this.canvas.addEventListener('mousemove', (e) => this.handleHover(e));
+                this.canvas.addEventListener('mouseleave', () => {
+                    this.tooltip.classList.add('hidden');
+                    this.canvas.style.cursor = 'crosshair';
+                });
+            },
+
+            resize() {
+                const rect = this.container.getBoundingClientRect();
+                this.canvas.width = rect.width;
+                this.canvas.height = rect.height;
+                this.draw();
+            },
+
+            toScreen(x, y) {
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+                const xMin = -10, xMax = 10, yMin = -10, yMax = 10;
+                return {
+                    x: ((x - xMin) / (xMax - xMin)) * w,
+                    y: h - ((y - yMin) / (yMax - yMin)) * h
+                };
+            },
+
+            draw() {
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+                const ctx = this.ctx;
+                
+                ctx.clearRect(0, 0, w, h);
+
+                const xMin = -10, xMax = 10, yMin = -10, yMax = 10;
+                
+                // Grid Styles
+                ctx.lineWidth = 1;
+                ctx.font = "10px sans-serif";
+                ctx.fillStyle = "#666";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "top";
+
+                // X Grid & Labels
+                for(let i = xMin; i <= xMax; i++) {
+                    const p = this.toScreen(i, 0); 
+                    ctx.beginPath();
+                    ctx.strokeStyle = i === 0 ? "black" : "#e5e7eb";
+                    ctx.lineWidth = i === 0 ? 2 : 1;
+                    ctx.moveTo(p.x, 0); ctx.lineTo(p.x, h); ctx.stroke();
+
+                    if (i !== 0 && i % 2 === 0) {
+                        ctx.fillText(i.toString(), p.x, this.toScreen(0, 0).y + 4);
+                    }
+                }
+
+                // Y Grid & Labels
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+                for(let i = yMin; i <= yMax; i++) {
+                    const p = this.toScreen(0, i); 
+                    ctx.beginPath();
+                    ctx.strokeStyle = i === 0 ? "black" : "#e5e7eb";
+                    ctx.lineWidth = i === 0 ? 2 : 1;
+                    ctx.moveTo(0, p.y); ctx.lineTo(w, p.y); ctx.stroke();
+
+                    if (i !== 0 && i % 2 === 0) {
+                        ctx.fillText(i.toString(), this.toScreen(0, 0).x - 4, p.y);
+                    }
+                }
+
+                // Curve
+                ctx.beginPath();
+                ctx.strokeStyle = "#007BBF";
+                ctx.lineWidth = 3;
+                let started = false;
+                for (let px = 0; px <= w; px++) {
+                    const mathX = xMin + (px / w) * (xMax - xMin);
+                    const mathY = this.f(mathX);
+                    const p = this.toScreen(mathX, mathY);
+                    if (p.y >= -h && p.y <= 2*h) {
+                        if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+                        else { ctx.lineTo(p.x, p.y); }
+                    } else { started = false; }
+                }
+                ctx.stroke();
+
+                // Detailed Points
+                if (this.isDetailed) {
+                    this.points.forEach(pt => {
+                        const p = this.toScreen(pt.x, pt.y);
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 6, 0, Math.PI*2);
+                        ctx.fillStyle = "#E06000"; ctx.fill();
+                        ctx.lineWidth = 2; ctx.strokeStyle = "white"; ctx.stroke();
+                    });
+                }
+            },
+
+            toggleDetail() {
+                this.isDetailed = document.getElementById('graph-toggle').checked;
+                this.draw();
+            },
+
+            handleHover(e) {
+                const rect = this.canvas.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+                const origin = this.toScreen(0,0);
+                let label = null;
+                let isPoint = false;
+
+                if (Math.abs(mx - origin.x) < 5) label = "y-axis";
+                if (Math.abs(my - origin.y) < 5) label = "x-axis";
+
+                if (this.isDetailed) {
+                    this.points.forEach(pt => {
+                        const p = this.toScreen(pt.x, pt.y);
+                        const dist = Math.sqrt((mx-p.x)**2 + (my-p.y)**2);
+                        if (dist < 10) {
+                            label = `${pt.label}<br><span class="text-gray-400">(${pt.x}, ${pt.y})</span>`;
+                            isPoint = true;
+                        }
+                    });
+                }
+
+                if (label) {
+                    this.canvas.style.cursor = isPoint ? "pointer" : "default";
+                    this.tooltip.innerHTML = label;
+                    this.tooltip.style.left = (mx + 15) + "px";
+                    this.tooltip.style.top = (my - 20) + "px";
+                    this.tooltip.classList.remove('hidden');
+                } else {
+                    this.canvas.style.cursor = "crosshair";
+                    this.tooltip.classList.add('hidden');
+                }
+            }
+        };
+        graphApp.init();
+    </script>
+</body>
+</html>

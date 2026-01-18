@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polynomial Characteristics Vocabulary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* STRICT RESET */
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: auto;
+            width: 100%;
+            background-color: white;
+            overflow-x: hidden;
+        }
+
+        /* Styles Specific to Shuffling */
+        .term-underline {
+            position: absolute;
+            bottom: -8px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background-color: #007BBF;
+            border-radius: 2px;
+            transition: all 0.3s;
+        }
+        .term-wrapper:hover .term-underline {
+            background-color: #005a8c;
+            height: 4px;
+        }
+
+        .vocab-tooltip {
+            transition: opacity 0.2s, transform 0.2s;
+            opacity: 0;
+            pointer-events: none;
+            position: absolute;
+            z-index: 50;
+            transform: translateY(10px);
+        }
+        .group:hover .vocab-tooltip {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .fade-sign {
+            transition: opacity 1.2s ease-in-out;
+        }
+        .opacity-0 { opacity: 0; }
+        .opacity-100 { opacity: 1; }
+
+        .shuffle-wrapper {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 3rem;
+        }
+    </style>
+</head>
+<body class="font-sans text-[#303030]">
+
+    <div class="w-full max-w-4xl mx-auto p-4">
+        <!-- WIDGET CARD -->
+        <section class="bg-white border-2 border-[#007BBF] rounded-lg shadow-lg overflow-hidden w-full">
+            <div class="bg-[#f1f1f1] px-4 py-3 border-b border-[#007BBF] flex justify-between items-center">
+                <h2 class="text-xl font-bold text-[#005a8c]">Characteristic Terms</h2>
+            </div>
+
+            <div class="p-6 bg-white flex flex-col items-center">
+                
+                <!-- VISUAL INTERACTIVE AREA -->
+                <!-- Vertical Flex to keep Graph on Top -->
+                <div class="w-full flex flex-col gap-4 mb-6 items-center bg-gray-50 p-4 rounded border border-gray-200 relative">
+                    
+                    <div class="absolute top-2 left-4 text-xs font-mono text-[#005a8c]"><span class="font-bold">Standard Form:</span> f(x) = x³ + 4x² + x - 6</div>
+
+                    <!-- Mini Graph -->
+                    <div class="w-64 h-48 flex-shrink-0 border border-gray-300 bg-white shadow-sm mt-5">
+                        <canvas id="miniCanvas" class="w-full h-full"></canvas>
+                    </div>
+
+                    <!-- Shuffle Area -->
+                    <div class="flex flex-col items-center justify-center w-full p-2">
+                        <div class="flex flex-wrap items-center justify-center w-full mb-4 text-xl font-mono gap-2">
+                            <span class="font-bold text-gray-500">y = </span>
+                            <div id="shuffle-container" class="shuffle-wrapper">
+                                <!-- Terms injected here -->
+                            </div>
+                        </div>
+                        
+                        <div class="flex flex-col items-center gap-3 w-full">
+                             <button onclick="shuffleApp.shuffle()" class="text-xs bg-[#007BBF] text-white px-6 py-2 rounded hover:bg-[#005a8c] transition shadow flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                Shuffle Terms
+                            </button>
+                            <div class="text-[10px] text-gray-500 italic text-center max-w-[250px]">
+                                Notice: Rearranging terms does NOT change the graph, degree, leading term, or leading coefficient.
+                                <div id="messy-msg" class="hidden mt-1 text-[#007BBF] font-semibold transition-all">It just looks messy now.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                 <!-- DEFINITIONS -->
+                <div class="w-full space-y-3 text-sm">
+                    <div>
+                        <span class="font-bold text-[#303030]">Standard Form:</span> 
+                        <span class="text-[#3a3a3a]">A polynomial where terms are written in order from highest exponent to lowest exponent.</span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-[#303030]">Degree:</span> 
+                        <span class="text-[#3a3a3a]">The highest power (exponent) of the variable in the polynomial.</span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-[#303030]">Leading Term:</span> 
+                        <span class="text-[#3a3a3a]">The term with the highest power.</span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-[#303030]">Leading Coefficient:</span> 
+                        <span class="text-[#3a3a3a]">The coefficient of the leading term.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const shuffleApp = {
+            terms: [
+                { id: 1, html: "x<sup>3</sup>", coef: 1, isLeading: true },
+                { id: 2, html: "4x<sup>2</sup>", coef: 4 },
+                { id: 3, html: "x", coef: 1 },
+                { id: 4, html: "6", coef: -6 }
+            ],
+            
+            init() {
+                this.render();
+                const ctx = document.getElementById('miniCanvas').getContext('2d');
+                this.drawMini(ctx);
+            },
+
+            drawMini(ctx) {
+                const w = ctx.canvas.width = 256;
+                const h = ctx.canvas.height = 192;
+                ctx.clearRect(0,0,w,h);
+                
+                ctx.strokeStyle = "#ccc"; ctx.lineWidth=1;
+                ctx.font = "10px sans-serif"; ctx.fillStyle = "#666";
+                ctx.textAlign = "center"; ctx.textBaseline = "top";
+                
+                ctx.beginPath(); ctx.moveTo(w/2, 0); ctx.lineTo(w/2, h); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke();
+                
+                for(let x=20; x<w; x+=40) {
+                    ctx.beginPath(); ctx.moveTo(x, h/2-2); ctx.lineTo(x, h/2+2); ctx.stroke();
+                }
+                
+                ctx.beginPath(); ctx.strokeStyle = "#007BBF"; ctx.lineWidth=2;
+                for(let px=0; px<=w; px++){
+                    const x = (px - w/2) / (w/20);
+                    const y = Math.pow(x,3) + 4*Math.pow(x,2) + x - 6;
+                    const py = h/2 - (y * (h/20));
+                    if(px==0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+            },
+
+            shuffle() {
+                const container = document.getElementById('shuffle-container');
+                const firstPositions = {};
+                Array.from(container.children).forEach(child => {
+                    const id = child.getAttribute('data-id');
+                    if(id) firstPositions[id] = child.getBoundingClientRect();
+                });
+
+                for (let i = this.terms.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [this.terms[i], this.terms[j]] = [this.terms[j], this.terms[i]];
+                }
+
+                this.render(true);
+
+                Array.from(container.children).forEach(child => {
+                    const id = child.getAttribute('data-id');
+                    const first = firstPositions[id];
+                    if (first) {
+                        const last = child.getBoundingClientRect();
+                        const dx = first.left - last.left;
+                        const dy = first.top - last.top;
+                        child.style.transition = 'none';
+                        child.style.transform = `translate(${dx}px, ${dy}px)`;
+                        requestAnimationFrame(() => {
+                            child.getBoundingClientRect();
+                            child.style.transition = 'transform 0.6s cubic-bezier(0.2, 0, 0.2, 1)';
+                            child.style.transform = '';
+                        });
+                    }
+                });
+                document.getElementById('messy-msg').classList.remove('hidden');
+            },
+
+            render(animate = false) {
+                const container = document.getElementById('shuffle-container');
+                container.innerHTML = '';
+
+                this.terms.forEach((term, index) => {
+                    let sign = "";
+                    let opClass = "font-bold mx-1 text-gray-400";
+                    let signHtml = "";
+
+                    if (index === 0) {
+                        if (term.coef < 0) signHtml = `<span class="${opClass}">−</span>`;
+                    } else {
+                        if (term.coef >= 0) {
+                            signHtml = `<span class="${opClass} fade-sign">+</span>`;
+                        } else {
+                            signHtml = `<span class="${opClass} fade-sign">−</span>`;
+                        }
+                    }
+
+                    let content = term.html;
+                    
+                    if(term.isLeading) {
+                        content = `
+                            <div class="relative group inline-block cursor-help term-wrapper">
+                                <span class="text-[#007BBF] font-bold">${term.html}</span>
+                                <div class="term-underline"></div>
+                                <div class="vocab-tooltip bg-[#303030] text-white text-xs p-2 rounded w-40 -left-10 top-8 z-50 shadow-xl border border-[#007BBF]">
+                                    <div class="font-bold text-[#007BBF] border-b border-gray-500 mb-1">Leading Term</div>
+                                    <div class="grid grid-cols-[auto_1fr] gap-x-4 text-[10px] text-left">
+                                        <span class="text-gray-400">Coefficient:</span> <span>1</span>
+                                        <span class="text-gray-400">Degree:</span> <span>3</span>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    const wrapper = document.createElement('div');
+                    wrapper.className = "flex items-baseline";
+                    wrapper.setAttribute('data-id', term.id);
+                    wrapper.innerHTML = signHtml + content;
+                    container.appendChild(wrapper);
+                });
+
+                if (animate) {
+                    const signs = document.querySelectorAll('.fade-sign');
+                    signs.forEach(s => {
+                        s.classList.add('opacity-0');
+                        void s.offsetWidth; 
+                        s.classList.remove('opacity-0');
+                    });
+                }
+            }
+        };
+        shuffleApp.init();
+    </script>
+</body>
+</html>

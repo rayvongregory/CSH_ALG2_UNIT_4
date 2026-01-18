@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polynomial Structure Vocabulary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* STRICT RESET */
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: auto;
+            width: 100%;
+            background-color: white;
+            overflow-x: hidden;
+        }
+
+        /* Tooltip & Interaction Styles */
+        .vocab-tooltip {
+            transition: opacity 0.2s, transform 0.2s;
+            opacity: 0;
+            pointer-events: none;
+            position: absolute;
+            z-index: 50;
+            transform: translateY(10px);
+        }
+        .group:hover .vocab-tooltip {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .term-underline {
+            position: absolute;
+            bottom: -8px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background-color: #007BBF;
+            border-radius: 2px;
+            transition: all 0.3s;
+        }
+        .term-wrapper:hover .term-underline {
+            background-color: #005a8c;
+            height: 4px;
+        }
+    </style>
+</head>
+<body class="font-sans text-[#303030]">
+
+    <div class="w-full max-w-4xl mx-auto p-4">
+        <!-- WIDGET CARD -->
+        <section class="bg-white border-2 border-[#007BBF] rounded-lg shadow-lg overflow-hidden w-full">
+            <div class="bg-[#f1f1f1] px-4 py-3 border-b border-[#007BBF] flex justify-between items-center">
+                <h2 class="text-xl font-bold text-[#005a8c]">Structure Terms</h2>
+            </div>
+            
+            <div class="p-6 bg-white flex flex-col items-center">
+                
+                <!-- VISUAL INTERACTIVE AREA -->
+                <div class="w-full min-h-[160px] flex flex-col items-center justify-between bg-gray-50 rounded border border-gray-200 p-4 mb-6 relative">
+                    <div class="absolute top-2 left-2 text-[10px] text-gray-400 font-bold tracking-wider uppercase">Interactive Expression</div>
+
+                    <!-- Dynamic Polynomial Display -->
+                    <div id="structure-display" class="text-2xl font-mono my-4 flex flex-wrap justify-center items-end gap-x-1 min-h-[3rem]">
+                        <!-- JS injects terms here -->
+                    </div>
+
+                    <!-- Controls -->
+                    <div class="w-full flex flex-col items-center gap-3">
+                        <div class="flex flex-wrap justify-center gap-2" id="example-buttons">
+                            <!-- JS injects buttons here -->
+                        </div>
+                        <button onclick="structureApp.toggleReveal()" id="btn-reveal" class="text-xs w-full max-w-[200px] bg-white text-[#007BBF] border border-[#007BBF] px-3 py-2 rounded hover:bg-[#D9F0FF] transition shadow font-bold">
+                            Reveal Hidden/Missing
+                        </button>
+                    </div>
+                </div>
+
+                <!-- DEFINITIONS -->
+                <div class="w-full space-y-3 text-sm">
+                    <div>
+                        <span class="font-bold text-[#303030]">Term:</span> 
+                        <span class="text-[#3a3a3a]">A single number or variable, or numbers and variables multiplied together. Separated by + or - signs.</span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-[#303030]">Polynomial:</span> 
+                        <span class="text-[#3a3a3a]">An expression made up of multiple terms.</span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-[#303030]">Coefficient:</span> 
+                        <span class="text-[#3a3a3a]">The number in front of a variable.</span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-[#303030]">Constant:</span> 
+                        <span class="text-[#3a3a3a]">A term without a variable part.</span>
+                    </div>
+                     <div>
+                        <span class="font-bold text-[#303030]">Power/Exponent:</span> 
+                        <span class="text-[#3a3a3a]">The number that indicates how many times a base is used as a factor.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        function getTermName(exp) {
+            if (exp === 0) return "Constant Term";
+            if (exp === 1) return "Linear Term";
+            if (exp === 2) return "Quadratic Term";
+            if (exp === 3) return "Cubic Term";
+            if (exp === 4) return "Quartic Term";
+            if (exp === 5) return "Quintic Term";
+            return `Degree ${exp} Term`;
+        }
+
+        const structureApp = {
+            currentIndex: 0,
+            isRevealed: false,
+            examples: [
+                { // Generic
+                    isGeneric: true,
+                    terms: [
+                        { text: "a<sub>n</sub>x<sup>n</sup>", label: "Leading Term", detail: "General Term" },
+                        { text: "+", isOp: true },
+                        { text: "...", isOp: true },
+                        { text: "+", isOp: true },
+                        { text: "a<sub>2</sub>x<sup>2</sup>", label: "Quadratic Term", detail: "Power of 2" },
+                        { text: "+", isOp: true },
+                        { text: "a<sub>1</sub>x", label: "Linear Term", detail: "Power of 1" },
+                        { text: "+", isOp: true },
+                        { text: "a<sub>0</sub>", label: "Constant Term", detail: "Power of 0" }
+                    ]
+                },
+                { // Ex 1: Standard
+                    terms: [
+                        { coef: 2, exp: 5 }, { coef: 3, exp: 4 }, { coef: -2, exp: 3 }, 
+                        { coef: 2, exp: 2 }, { coef: -6, exp: 1, hiddenExp: true }, { coef: 7, exp: 0 }
+                    ]
+                },
+                { // Ex 2: Hidden (x^3 - x^2 + x)
+                    terms: [
+                        { coef: 1, exp: 3, hiddenCoef: true }, 
+                        { coef: -1, exp: 2, hiddenCoef: true }, 
+                        { coef: 1, exp: 1, hiddenCoef: true, hiddenExp: true },
+                        { coef: 0, exp: 0, isMissing: true }
+                    ]
+                },
+                { // Ex 3: Missing Terms
+                    terms: [
+                        { coef: 3, exp: 4 },
+                        { coef: 0, exp: 3, isMissing: true },
+                        { coef: 0, exp: 2, isMissing: true },
+                        { coef: 0, exp: 1, isMissing: true },
+                        { coef: 2, exp: 0 }
+                    ]
+                },
+                { // Ex 4: Missing Constant
+                    terms: [
+                        { coef: 1, exp: 2, hiddenCoef: true },
+                        { coef: 4, exp: 1, hiddenExp: true },
+                        { coef: 0, exp: 0, isMissing: true }
+                    ]
+                },
+                 { // Ex 5: Negative Leader
+                    terms: [
+                        { coef: -1, exp: 3, hiddenCoef: true },
+                        { coef: 0, exp: 2, isMissing: true },
+                        { coef: 0, exp: 1, isMissing: true },
+                        { coef: 5, exp: 0 }
+                    ]
+                }
+            ],
+
+            init() {
+                this.renderControls();
+                this.render();
+            },
+
+            renderControls() {
+                const btnContainer = document.getElementById('example-buttons');
+                btnContainer.innerHTML = '';
+                const genBtn = this.createBtn("Generic", 0);
+                btnContainer.appendChild(genBtn);
+                for(let i = 1; i < this.examples.length; i++) {
+                    const btn = this.createBtn(`Ex. ${i}`, i);
+                    btnContainer.appendChild(btn);
+                }
+            },
+
+            createBtn(text, index) {
+                const btn = document.createElement('button');
+                btn.innerText = text;
+                btn.className = `text-xs px-3 py-1 rounded transition shadow ${this.currentIndex === index ? 'bg-[#005a8c] text-white' : 'bg-[#007BBF] text-white hover:bg-[#005a8c]'}`;
+                btn.onclick = () => this.setExample(index);
+                return btn;
+            },
+
+            setExample(index) {
+                this.currentIndex = index;
+                this.isRevealed = false;
+                document.getElementById('btn-reveal').innerText = "Reveal Hidden/Missing";
+                this.renderControls();
+                this.render();
+            },
+
+            render() {
+                const container = document.getElementById('structure-display');
+                const ex = this.examples[this.currentIndex];
+                container.innerHTML = '';
+
+                if (ex.isGeneric) {
+                    ex.terms.forEach(t => {
+                        if (t.isOp) {
+                            container.innerHTML += `<span class="mx-1 text-gray-400 font-bold">${t.text}</span>`;
+                        } else {
+                            container.innerHTML += `
+                                <div class="relative group cursor-help term-wrapper inline-block mx-1">
+                                    <span>${t.text}</span>
+                                    <div class="term-underline"></div>
+                                    <div class="vocab-tooltip bg-[#303030] text-white text-xs p-2 rounded w-48 -left-10 z-50 shadow-xl border border-[#007BBF]">
+                                        <div class="font-bold text-[#007BBF] border-b border-gray-600 mb-1 pb-1">${t.label}</div>
+                                        <div class="text-[10px]">${t.detail}</div>
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    });
+                    document.getElementById('btn-reveal').classList.add('opacity-50', 'pointer-events-none');
+                } else {
+                    document.getElementById('btn-reveal').classList.remove('opacity-50', 'pointer-events-none');
+                    ex.terms.forEach((t, i) => {
+                        if (t.isMissing && !this.isRevealed) return;
+
+                        let displayCoef = Math.abs(t.coef);
+                        let sign = t.coef >= 0 ? '+' : '−';
+                        let showSign = true;
+                        if (i === 0 && t.coef >= 0 && !t.isMissing) showSign = false; 
+                        if(t.isMissing && i === 0) showSign = false; 
+
+                        let coefPart = displayCoef;
+                        let varPart = t.exp > 0 ? 'x' : '';
+                        let expPart = (t.exp > 1) ? `<sup>${t.exp}</sup>` : '';
+
+                        let highlightCoef = false;
+                        let highlightExp = false;
+                        let termColor = "";
+
+                        if (t.isMissing) termColor = "text-orange-500 font-bold";
+
+                        if (!this.isRevealed) {
+                            if (t.hiddenCoef && Math.abs(t.coef) === 1) coefPart = "";
+                            if (t.hiddenExp && t.exp === 1) expPart = "";
+                        } else {
+                            if (!t.isMissing) {
+                                if (t.hiddenCoef && Math.abs(t.coef) === 1) highlightCoef = true;
+                                if (t.hiddenExp && t.exp === 1) { expPart = `<sup>1</sup>`; highlightExp = true; }
+                            }
+                        }
+
+                        if (highlightCoef) coefPart = `<span class="text-orange-500 font-bold">${displayCoef}</span>`;
+                        if (highlightExp) expPart = `<sup class="text-orange-500 font-bold">1</sup>`;
+
+                        const termName = getTermName(t.exp);
+                        const tipText = `
+                            <div class="font-bold text-[#007BBF] border-b border-gray-600 mb-1 pb-1">${termName}</div>
+                            <div class="grid grid-cols-[auto_1fr] gap-x-4 text-[10px] text-left">
+                                <span class="text-gray-400">Coefficient:</span> <span>${t.coef}</span>
+                                <span class="text-gray-400">Exponent:</span> <span>${t.exp}</span>
+                            </div>
+                        `;
+
+                        const html = `
+                            <div class="relative group cursor-help term-wrapper inline-flex items-baseline mx-0.5">
+                                <span class="mr-1 text-gray-400 font-bold ${showSign ? '' : 'hidden'}">${sign}</span>
+                                <span class="${termColor}">${coefPart}${varPart}${expPart}</span>
+                                <div class="term-underline"></div>
+                                <div class="vocab-tooltip bg-[#303030] text-white text-xs p-2 rounded w-48 -left-8 top-8 z-50 shadow-xl border border-[#007BBF]">
+                                    ${tipText}
+                                </div>
+                            </div>
+                        `;
+                        container.innerHTML += html;
+                    });
+                }
+            }
+        };
+        structureApp.init();
+    </script>
+</body>
+</html>
